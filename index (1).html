@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Word Jump たんごジャンプ｜英検3級 単語アクション</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-top:#7FC8F8;
+    --sky-bottom:#CDEBFF;
+    --ink:#213A56;
+    --gold:#FFC94D;
+    --good:#3FBE6B;
+    --bad:#FF6B6B;
+    --panel:#FFFFFF;
+    --shadow:0 10px 30px rgba(33,58,86,.25);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:"M PLUS Rounded 1c",sans-serif;
+    background:radial-gradient(120% 120% at 50% 0%, #A9DCFF 0%, #7FB6E8 55%, #5E93C9 100%);
+    color:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    min-height:100dvh;padding:14px;overflow:hidden;
+  }
+  .stage{
+    position:relative;width:100%;max-width:960px;aspect-ratio:16/9;
+    border-radius:22px;overflow:hidden;box-shadow:var(--shadow);
+    background:var(--sky-top);
+  }
+  canvas{display:block;width:100%;height:100%;touch-action:none;}
+
+  /* ---- HUD ---- */
+  .hud{
+    position:absolute;inset:0;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:clamp(8px,2.2vw,18px);
+  }
+  .hud-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .hearts{display:flex;gap:4px;font-size:clamp(18px,4vw,30px);filter:drop-shadow(0 2px 2px rgba(0,0,0,.12));}
+  .chip{
+    background:rgba(255,255,255,.82);backdrop-filter:blur(4px);
+    border-radius:999px;padding:clamp(4px,1.4vw,7px) clamp(10px,2.6vw,16px);
+    font-weight:800;font-size:clamp(11px,2.7vw,16px);color:var(--ink);
+    box-shadow:0 3px 0 rgba(33,58,86,.12);line-height:1;
+  }
+  .chip small{font-weight:700;opacity:.6;font-size:.72em;margin-right:2px;}
+  .chip.combo{background:linear-gradient(180deg,#FFB347,#FF8A34);color:#fff;box-shadow:0 3px 0 #D9701E;}
+  .hud-right{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;}
+
+  /* ---- Prompt banner (上部・一行) ---- */
+  .prompt{
+    position:absolute;top:clamp(6px,1.6vw,12px);left:50%;transform:translateX(-50%);
+    display:flex;align-items:baseline;gap:clamp(6px,1.8vw,12px);white-space:nowrap;
+    background:rgba(255,255,255,.94);backdrop-filter:blur(6px);
+    border-radius:999px;padding:clamp(5px,1.3vw,9px) clamp(14px,3.4vw,26px);
+    box-shadow:0 5px 0 rgba(33,58,86,.14);z-index:2;max-width:94%;
+    transition:opacity .18s, transform .18s;
+  }
+  .prompt .lbl{font-size:clamp(10px,2.6vw,15px);font-weight:800;color:#6C86A3;}
+  .prompt .jp{font-size:clamp(18px,4.6vw,28px);font-weight:800;color:var(--ink);line-height:1;}
+  .prompt .jp.en{font-family:"Fredoka",sans-serif;color:#E39A1F;letter-spacing:-.01em;}
+  .prompt.hide{opacity:0;transform:translateX(-50%) translateY(-16px);}
+
+  /* ---- Toast ---- */
+  .toast{
+    position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(.8);
+    background:rgba(33,58,86,.92);color:#fff;font-weight:800;
+    padding:12px 22px;border-radius:16px;font-size:clamp(14px,3.6vw,22px);
+    opacity:0;transition:opacity .18s, transform .18s;pointer-events:none;text-align:center;
+    box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+  .toast .en{color:var(--gold);}
+  .toast.good{background:rgba(63,190,107,.95);}
+  .toast.bad{background:rgba(255,107,107,.95);}
+
+  /* ---- Overlay screens ---- */
+  .screen{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;gap:clamp(10px,2.4vw,18px);
+    padding:24px;background:rgba(20,42,70,.42);backdrop-filter:blur(3px);
+    opacity:0;visibility:hidden;transition:opacity .25s;z-index:5;
+  }
+  .screen.on{opacity:1;visibility:visible;}
+  .card{
+    background:var(--panel);border-radius:24px;padding:clamp(18px,4vw,34px) clamp(20px,5vw,40px);
+    box-shadow:var(--shadow);max-width:min(560px,92%);
+  }
+  .logo{font-family:"Fredoka",sans-serif;font-weight:700;line-height:.92;}
+  .logo .word{font-size:clamp(40px,11vw,74px);color:var(--ink);letter-spacing:-.02em;}
+  .logo .word b{color:var(--gold);}
+  .logo .jp{font-size:clamp(16px,4.2vw,24px);font-weight:800;color:#5E7793;margin-top:2px;}
+  .lead{font-size:clamp(12px,3.2vw,16px);font-weight:700;color:#4E6A88;line-height:1.7;margin-top:4px;}
+  .howto{
+    text-align:left;background:#F3F8FE;border-radius:16px;padding:14px 16px;
+    font-size:clamp(11px,3vw,14px);font-weight:700;color:#3C566F;line-height:1.85;margin:2px 0;
+  }
+  .howto b{color:var(--ink);}
+  .btn{
+    pointer-events:auto;cursor:pointer;border:none;font-family:inherit;
+    background:var(--gold);color:#5A3E00;font-weight:800;
+    font-size:clamp(16px,4.4vw,22px);padding:clamp(12px,3vw,16px) clamp(28px,7vw,44px);
+    border-radius:999px;box-shadow:0 6px 0 #D9A126;transition:transform .08s, box-shadow .08s;
+  }
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #D9A126;}
+  .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 6px 0 #D3E1F0;}
+  .btn.ghost:active{box-shadow:0 2px 0 #D3E1F0;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .stat-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:2px 0 4px;}
+  .stat{background:#F3F8FE;border-radius:14px;padding:10px 18px;min-width:96px;}
+  .stat .n{font-family:"Fredoka",sans-serif;font-size:clamp(24px,6vw,34px);font-weight:700;color:var(--ink);}
+  .stat .l{font-size:clamp(10px,2.6vw,12px);font-weight:700;color:#6C86A3;}
+  .review{
+    text-align:left;max-height:150px;overflow:auto;background:#FFF6F6;border-radius:14px;
+    padding:12px 14px;margin-top:2px;
+  }
+  .review h4{font-size:clamp(11px,3vw,13px);color:var(--bad);margin-bottom:6px;}
+  .review ul{list-style:none;display:flex;flex-direction:column;gap:4px;}
+  .review li{font-size:clamp(11px,3vw,14px);font-weight:700;color:#3C566F;display:flex;justify-content:space-between;gap:12px;}
+  .review li .en{font-family:"Fredoka",sans-serif;color:var(--ink);}
+  .icon-btn{
+    pointer-events:auto;cursor:pointer;border:none;background:rgba(255,255,255,.82);
+    width:clamp(30px,7vw,40px);height:clamp(30px,7vw,40px);border-radius:12px;
+    font-size:clamp(14px,3.4vw,18px);box-shadow:0 3px 0 rgba(33,58,86,.12);
+    display:grid;place-items:center;color:var(--ink);
+  }
+  .icon-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(33,58,86,.12);}
+  .credit{font-size:11px;font-weight:700;color:#6C86A3;margin-top:6px;}
+
+  /* ---- 画面上の操作ボタン ---- */
+  .controls{
+    position:absolute;left:0;right:0;bottom:0;z-index:3;
+    display:flex;justify-content:space-between;align-items:flex-end;
+    padding:clamp(10px,2.6vw,20px);pointer-events:none;
+    opacity:0;visibility:hidden;transition:opacity .2s;
+    user-select:none;
+  }
+  .controls.on{opacity:1;visibility:visible;}
+  .controls .pad{display:flex;gap:clamp(8px,2vw,12px);}
+  .ctrl{
+    pointer-events:auto;cursor:pointer;border:none;font-family:inherit;
+    background:rgba(255,255,255,.72);backdrop-filter:blur(4px);color:var(--ink);
+    width:clamp(52px,13vw,68px);height:clamp(52px,13vw,68px);border-radius:20px;
+    font-size:clamp(20px,5vw,26px);font-weight:800;
+    box-shadow:0 5px 0 rgba(33,58,86,.18);touch-action:none;
+    display:grid;place-items:center;transition:transform .06s, box-shadow .06s;
+  }
+  .ctrl:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(33,58,86,.18);}
+  .ctrl.jump{
+    width:clamp(80px,22vw,112px);background:var(--gold);color:#5A3E00;
+    font-size:clamp(15px,3.6vw,20px);box-shadow:0 5px 0 #D9A126;
+  }
+  .ctrl.jump:active{box-shadow:0 1px 0 #D9A126;}
+  @media (max-height:520px){ .howto{display:none;} }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-top">
+      <div class="hearts" id="hearts">❤️❤️❤️</div>
+      <div class="hud-right">
+        <div class="chip combo" id="combo" style="display:none">🔥<span id="comboX">2</span></div>
+        <div class="chip"><small>Q</small><span id="qnum">1</span>/10</div>
+        <div class="chip"><small>SCORE</small><span id="score">0</span></div>
+        <button class="icon-btn" id="mute" title="音のオン・オフ">🔊</button>
+      </div>
+    </div>
+    <div class="prompt hide" id="prompt">
+      <span class="lbl" id="promptLbl">この意味の英単語は？</span>
+      <span class="jp" id="promptJp">—</span>
+    </div>
+    <div></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 画面上の操作ボタン（タブレット・マウス用） -->
+  <div class="controls" id="controls">
+    <div class="pad">
+      <button class="ctrl" id="btnLeft" aria-label="左へ">◀</button>
+      <button class="ctrl" id="btnRight" aria-label="右へ">▶</button>
+    </div>
+    <button class="ctrl jump" id="btnJump" aria-label="ジャンプ">JUMP</button>
+  </div>
+
+  <!-- START -->
+  <div class="screen on" id="startScreen">
+    <div class="card">
+      <div class="logo">
+        <div class="word">Word<b>Jump</b></div>
+        <div class="jp">たんごジャンプ</div>
+      </div>
+      <p class="lead">英検3級レベルの単語で遊ぼう！<br>お題に合う英単語のゲートを通り抜けよう。<b>全10問</b>！</p>
+      <div class="howto">
+        🕹️ <b>→</b> で右へ進む／<b>スペース</b> でジャンプ<br>
+        （タブレットは画面下のボタンでもOK）<br>
+        ⬆️ 上のゲート → <b>ジャンプして通る</b>／⬇️ 下のゲート → <b>歩いて通る</b><br>
+        ✨ 近づくと、今えらんでいる方が<b>光って</b>分かるよ<br>
+        🪨 岩はよけよう／👾 動く敵は<b>上から踏む</b>と倒せる！<br>
+        🪙 コイン＆連続正解の<b>コンボ倍率</b>でスコアアップ<br>
+        ❤️ ハートは5つ。10問クリアを目指そう！
+      </div>
+      <button class="btn" id="startBtn">スタート</button>
+      <div class="credit">英検3級 単語アクション</div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="screen" id="overScreen">
+    <div class="card">
+      <div class="logo"><div class="word" id="overTitle" style="font-size:clamp(30px,8vw,52px)">ゲーム<b>終了</b></div></div>
+      <div class="stat-row">
+        <div class="stat"><div class="n" id="finalScore">0</div><div class="l">スコア</div></div>
+        <div class="stat"><div class="n" id="finalWords">0</div><div class="l">正解</div></div>
+        <div class="stat"><div class="n" id="bestScore">0</div><div class="l">ベスト</div></div>
+      </div>
+      <div class="review" id="reviewBox" style="display:none">
+        <h4>📕 復習しよう（まちがえた単語）</h4>
+        <ul id="reviewList"></ul>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="retryBtn">もう一度</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   Word Jump / たんごジャンプ  ―  英検3級 単語プラットフォーマー
+   単一HTMLファイル。GitHub Pages にそのまま置けます。
+   ========================================================================= */
+
+/* ---------- 単語データ（英検3級「出た順」より・2択ゲート用の単語を抜粋） ---------- */
+const WORDS = [
+  {en:"famous", ja:"有名な"}, {en:"popular", ja:"人気の"}, {en:"favorite", ja:"お気に入りの"}, {en:"expensive", ja:"高価な"},
+  {en:"cheap", ja:"安い"}, {en:"important", ja:"重要な"}, {en:"delicious", ja:"おいしい"}, {en:"difficult", ja:"難しい"},
+  {en:"dangerous", ja:"危険な"}, {en:"terrible", ja:"ひどい"}, {en:"comfortable", ja:"快適な"}, {en:"convenient", ja:"便利な"},
+  {en:"necessary", ja:"必要な"}, {en:"possible", ja:"可能な"}, {en:"foreign", ja:"外国の"}, {en:"international", ja:"国際的な"},
+  {en:"traditional", ja:"伝統的な"}, {en:"ordinary", ja:"ふつうの"}, {en:"common", ja:"共通の"}, {en:"modern", ja:"現代的な"},
+  {en:"national", ja:"国家の"}, {en:"domestic", ja:"国内の"}, {en:"local", ja:"地元の"}, {en:"personal", ja:"個人の"},
+  {en:"useful", ja:"役に立つ"}, {en:"creative", ja:"創造力のある"}, {en:"effective", ja:"効果的な"}, {en:"functional", ja:"実用的な"},
+  {en:"artistic", ja:"芸術的な"}, {en:"peaceful", ja:"平和な"}, {en:"fantastic", ja:"すばらしい"}, {en:"boring", ja:"たいくつな"},
+  {en:"interesting", ja:"面白い"}, {en:"exciting", ja:"興奮させる"}, {en:"amazing", ja:"驚くべき"}, {en:"healthy", ja:"健康な"},
+  {en:"sick", ja:"病気の"}, {en:"tired", ja:"疲れた"}, {en:"hungry", ja:"空腹の"}, {en:"thirsty", ja:"のどが渇いた"},
+  {en:"sleepy", ja:"眠い"}, {en:"nervous", ja:"緊張した"}, {en:"excited", ja:"興奮した"}, {en:"angry", ja:"怒った"},
+  {en:"sad", ja:"悲しい"}, {en:"glad", ja:"うれしい"}, {en:"pleased", ja:"喜んで"}, {en:"honest", ja:"正直な"},
+  {en:"brave", ja:"勇敢な"}, {en:"clever", ja:"利口な"}, {en:"curious", ja:"好奇心の強い"}, {en:"lazy", ja:"怠け者の"},
+  {en:"foolish", ja:"愚かな"}, {en:"strange", ja:"奇妙な"}, {en:"quiet", ja:"静かな"}, {en:"noisy", ja:"騒がしい"},
+  {en:"bright", ja:"明るい"}, {en:"heavy", ja:"重い"}, {en:"weak", ja:"弱い"}, {en:"strong", ja:"強い"},
+  {en:"wide", ja:"幅の広い"}, {en:"flat", ja:"平らな"}, {en:"tiny", ja:"小さな"}, {en:"silent", ja:"静かな"},
+  {en:"fresh", ja:"新鮮な"}, {en:"weekend", ja:"週末"}, {en:"science", ja:"科学"}, {en:"library", ja:"図書館"},
+  {en:"garden", ja:"庭"}, {en:"festival", ja:"祭り"}, {en:"vacation", ja:"休暇"}, {en:"weather", ja:"天気"},
+  {en:"dictionary", ja:"辞書"}, {en:"information", ja:"情報"}, {en:"season", ja:"季節"}, {en:"university", ja:"大学"},
+  {en:"museum", ja:"博物館"}, {en:"problem", ja:"問題"}, {en:"meaning", ja:"意味"}, {en:"accident", ja:"事故"},
+  {en:"customer", ja:"顧客"}, {en:"subject", ja:"科目"}, {en:"environment", ja:"環境"}, {en:"purpose", ja:"目的"},
+  {en:"history", ja:"歴史"}, {en:"nature", ja:"自然"}, {en:"memory", ja:"記憶"}, {en:"future", ja:"未来"},
+  {en:"culture", ja:"文化"}, {en:"health", ja:"健康"}, {en:"tradition", ja:"伝統"}, {en:"opinion", ja:"意見"},
+  {en:"decision", ja:"決定"}, {en:"development", ja:"開発"}, {en:"discrimination", ja:"差別"}, {en:"government", ja:"政府"},
+  {en:"president", ja:"大統領"}, {en:"resident", ja:"住民"}, {en:"audience", ja:"聴衆"}, {en:"manager", ja:"部長"},
+  {en:"researcher", ja:"研究者"}, {en:"scientist", ja:"科学者"}, {en:"inventor", ja:"発明家"}, {en:"lawyer", ja:"弁護士"},
+  {en:"employee", ja:"従業員"}, {en:"consumer", ja:"消費者"}, {en:"merchant", ja:"商人"}, {en:"neighbor", ja:"隣人"},
+  {en:"stranger", ja:"他人"}, {en:"person", ja:"人"}, {en:"universe", ja:"宇宙"}, {en:"planet", ja:"惑星"},
+  {en:"climate", ja:"気候"}, {en:"earthquake", ja:"地震"}, {en:"disaster", ja:"災害"}, {en:"emergency", ja:"緊急事態"},
+  {en:"ecosystem", ja:"生態系"}, {en:"species", ja:"種"}, {en:"electricity", ja:"電力"}, {en:"resource", ja:"資源"},
+  {en:"weapon", ja:"武器"}, {en:"uniform", ja:"制服"}, {en:"statue", ja:"像"}, {en:"treasure", ja:"宝物"},
+  {en:"medicine", ja:"薬"}, {en:"magazine", ja:"雑誌"}, {en:"wallet", ja:"さいふ"}, {en:"umbrella", ja:"傘"},
+  {en:"address", ja:"住所"}, {en:"capital", ja:"首都"}, {en:"border", ja:"国境"}, {en:"colony", ja:"植民地"},
+  {en:"army", ja:"陸軍"}, {en:"courage", ja:"勇気"}, {en:"independence", ja:"独立"}, {en:"violence", ja:"暴力"},
+  {en:"extinction", ja:"絶滅"}, {en:"mountain", ja:"山"}, {en:"ocean", ja:"海"}, {en:"river", ja:"川"},
+  {en:"lake", ja:"湖"}, {en:"island", ja:"島"}, {en:"valley", ja:"谷"}, {en:"desert", ja:"砂漠"},
+  {en:"hill", ja:"丘"}, {en:"pond", ja:"池"}, {en:"port", ja:"港"}, {en:"countryside", ja:"田舎"},
+  {en:"remember", ja:"思い出す"}, {en:"forget", ja:"忘れる"}, {en:"arrive", ja:"到着する"}, {en:"borrow", ja:"借りる"},
+  {en:"invite", ja:"招待する"}, {en:"decide", ja:"決める"}, {en:"worry", ja:"心配する"}, {en:"enjoy", ja:"楽しむ"},
+  {en:"receive", ja:"受け取る"}, {en:"choose", ja:"選ぶ"}, {en:"carry", ja:"運ぶ"}, {en:"capture", ja:"捕まえる"},
+  {en:"introduce", ja:"紹介する"}, {en:"explain", ja:"説明する"}, {en:"understand", ja:"理解する"}, {en:"believe", ja:"信じる"},
+  {en:"happen", ja:"起こる"}, {en:"continue", ja:"続く"}, {en:"protect", ja:"守る"}, {en:"collect", ja:"集める"},
+  {en:"practice", ja:"練習する"}, {en:"travel", ja:"旅行する"}, {en:"discover", ja:"発見する"}, {en:"discuss", ja:"話し合う"},
+  {en:"imagine", ja:"想像する"}, {en:"realize", ja:"実現する"}, {en:"establish", ja:"設立する"}, {en:"encourage", ja:"勇気づける"},
+  {en:"announce", ja:"発表する"}, {en:"destroy", ja:"破壊する"}, {en:"increase", ja:"増やす"}, {en:"reach", ja:"届く"},
+  {en:"arrest", ja:"逮捕する"}, {en:"accept", ja:"受け入れる"}, {en:"respect", ja:"尊敬する"}, {en:"pursue", ja:"追い求める"},
+  {en:"succeed", ja:"成功する"}, {en:"survive", ja:"生き残る"}, {en:"solve", ja:"解決する"}, {en:"affect", ja:"影響を与える"},
+  {en:"depend", ja:"頼る"}, {en:"invent", ja:"発明する"}, {en:"graduate", ja:"卒業する"}, {en:"celebrate", ja:"祝う"},
+  {en:"complain", ja:"不満を言う"}, {en:"warn", ja:"警告する"}, {en:"shout", ja:"叫ぶ"}, {en:"laugh", ja:"笑う"},
+  {en:"blow", ja:"吹く"}, {en:"climb", ja:"登る"}, {en:"donate", ja:"寄付する"}, {en:"transport", ja:"輸送する"},
+  {en:"import", ja:"輸入する"}, {en:"extend", ja:"広げる"}, {en:"spread", ja:"広がる"}, {en:"surround", ja:"囲む"},
+  {en:"satisfy", ja:"満足させる"}, {en:"dislike", ja:"嫌う"}, {en:"usually", ja:"普通は"}, {en:"sometimes", ja:"時々"},
+  {en:"always", ja:"いつも"}, {en:"already", ja:"すでに"}, {en:"finally", ja:"ついに"}, {en:"suddenly", ja:"突然に"},
+  {en:"recently", ja:"最近"}, {en:"probably", ja:"多分"}, {en:"quickly", ja:"素早く"}, {en:"carefully", ja:"注意深く"},
+  {en:"rapidly", ja:"急速に"}, {en:"quietly", ja:"静かに"}, {en:"fortunately", ja:"幸運にも"}, {en:"actually", ja:"実は"},
+  {en:"somehow", ja:"何らかの形で"}, {en:"anyway", ja:"ともかく"}, {en:"abroad", ja:"外国へ"}, {en:"overseas", ja:"海外へ"},
+  {en:"everywhere", ja:"どこでも"}, {en:"tax", ja:"税金"}, {en:"prize", ja:"賞"}, {en:"growth", ja:"増加"},
+  {en:"progress", ja:"進歩"}, {en:"success", ja:"成功"}, {en:"condition", ja:"状況"}, {en:"behavior", ja:"ふるまい"},
+  {en:"habit", ja:"習慣"}, {en:"exception", ja:"例外"}, {en:"instruction", ja:"指示"}, {en:"signal", ja:"信号"},
+  {en:"image", ja:"画像"}, {en:"title", ja:"題名"}, {en:"film", ja:"映画"}, {en:"factory", ja:"工場"},
+  {en:"market", ja:"市場"}, {en:"company", ja:"会社"}, {en:"gym", ja:"体育館"}, {en:"hospital", ja:"病院"},
+  {en:"station", ja:"駅"}, {en:"airport", ja:"空港"}, {en:"theater", ja:"劇場"}, {en:"palace", ja:"宮殿"},
+  {en:"temple", ja:"お寺"}, {en:"bridge", ja:"橋"}, {en:"roof", ja:"屋根"}, {en:"sidewalk", ja:"歩道"},
+  {en:"word", ja:"言葉"}, {en:"sentence", ja:"文"}, {en:"language", ja:"言語"}, {en:"poem", ja:"詩"},
+  {en:"poet", ja:"詩人"}, {en:"debate", ja:"討論"},
+];
+
+/* ---------- キャンバス設定 ---------- */
+const LW = 960, LH = 540;                 // 論理解像度
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function fitCanvas(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  canvas.width  = LW*dpr;
+  canvas.height = LH*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+fitCanvas();
+window.addEventListener('resize', fitCanvas);
+
+/* ---------- 定数 ---------- */
+const GROUND_Y = 430;          // 地面の上端
+const PLAYER_SCREEN_X = 260;   // 画面上でのプレイヤー基準位置（ここでカメラが追従）
+const MOVE_SPEED = 300;        // →キーでの移動速度 px/s
+const GRAVITY  = 2100;         // px/s^2
+const JUMP_V   = 830;          // 初速
+const HIGH_THRESHOLD = 300;    // これより上（yが小さい）ならHIGHゲートを選んだ判定
+const GATE_HALF = 46;          // ゲート通過判定の半幅
+const GATE_GAP = 640;          // ゲート同士の間隔（ワールド座標）
+const MAX_HEARTS = 5;          // 最大ハート数
+const REVERSE_RATE = 0.28;     // 英→日の逆問題が出る割合
+
+/* ---------- 効果音・BGM（Web Audio） ---------- */
+let audioCtx = null, muted = false, bgmGain = null;
+function initAudio(){
+  if(!audioCtx){
+    try{
+      audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      bgmGain = audioCtx.createGain();
+      bgmGain.gain.value = muted ? 0 : 0.05;
+      bgmGain.connect(audioCtx.destination);
+    }catch(e){}
+  }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function beep(freq, dur, type='sine', vol=0.18, slideTo=null){
+  if(muted || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t); o.stop(t+dur);
+}
+const sfx = {
+  jump:   ()=>beep(520,0.12,'square',0.12,760),
+  coin:   ()=>{beep(880,0.08,'square',0.14);setTimeout(()=>beep(1320,0.12,'square',0.14),70);},
+  correct:()=>{beep(660,0.10,'sine',0.18);setTimeout(()=>beep(990,0.16,'sine',0.18),90);},
+  wrong:  ()=>beep(220,0.28,'sawtooth',0.16,90),
+  over:   ()=>{beep(440,0.16,'triangle',0.18,0);setTimeout(()=>beep(300,0.20,'triangle',0.18,0),140);setTimeout(()=>beep(200,0.32,'triangle',0.18,0),300);},
+  clear:  ()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.16,'square',0.16),i*110));}
+};
+
+/* ---------- BGM（軽いチップチューンのループ） ---------- */
+const N = f=>f;                    // 音名→周波数はそのまま数値で
+const BGM_STEP = 0.1818;           // 1ステップの長さ（秒）
+// メロディ（C長調・明るい16ステップ、0は休符）
+const BGM_MELODY = [523,0,659,0, 784,659,523,0, 587,0,698,0, 784,0,880,0,
+                    784,0,659,0, 523,587,659,0, 587,494,440,0, 523,0,0,0];
+// ベース（1小節ごとの土台）
+const BGM_BASS   = [131,0,0,0, 196,0,0,0, 147,0,0,0, 196,0,0,0,
+                    165,0,0,0, 196,0,0,0, 147,0,0,0, 131,0,0,0];
+let bgmTimer=null, bgmStep=0, bgmNextT=0;
+function bgmVoice(freq, t, dur, type, vol){
+  if(!audioCtx || !bgmGain || !freq) return;
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(bgmGain);
+  o.start(t); o.stop(t+dur+0.02);
+}
+function bgmSchedule(){
+  if(!audioCtx) return;
+  const ahead = audioCtx.currentTime + 0.15;
+  while(bgmNextT < ahead){
+    const m = BGM_MELODY[bgmStep % BGM_MELODY.length];
+    const b = BGM_BASS[bgmStep % BGM_BASS.length];
+    bgmVoice(m, bgmNextT, BGM_STEP*0.9, 'square',  0.5);
+    bgmVoice(b, bgmNextT, BGM_STEP*1.6, 'triangle',0.7);
+    bgmStep++; bgmNextT += BGM_STEP;
+  }
+}
+function startBGM(){
+  if(!audioCtx || bgmTimer) return;
+  bgmStep = 0; bgmNextT = audioCtx.currentTime + 0.08;
+  bgmTimer = setInterval(bgmSchedule, 40);
+}
+function stopBGM(){ if(bgmTimer){ clearInterval(bgmTimer); bgmTimer=null; } }
+
+/* ---------- ゲーム状態 ---------- */
+let state = 'menu';
+let player, gates, stars, hazards, enemies, clouds, cameraX;
+let score, hearts, correctCount, gateCount, streak, multiplier;
+let missed, wantJump, lastTime, toastTimer=0, pendingEnd=0;
+const keys = { right:false, left:false };
+const TOTAL_Q = 10;   // 1プレイの問題数
+
+function rand(a,b){ return a + Math.random()*(b-a); }
+function pick(arr){ return arr[(Math.random()*arr.length)|0]; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function makeGate(worldX, target){
+  let distractor = pick(WORDS);
+  while(distractor.ja === target.ja || distractor.en === target.en) distractor = pick(WORDS);
+  const correctHigh = Math.random() < 0.5;
+  const mode = Math.random() < REVERSE_RATE ? 'e2j' : 'j2e';  // j2e:意味→英, e2j:英→意味
+  return {
+    worldX, mode,
+    resolved: false, minCy: 9999, activeChoice: null,
+    correctSide: correctHigh ? 'high' : 'low',
+    target,
+    high: correctHigh ? target : distractor,
+    low:  correctHigh ? distractor : target,
+    flash: null, chose: null
+  };
+}
+function makeEnemy(worldX){
+  return { worldX, baseX:worldX, range:rand(60,95), dir: Math.random()<0.5?1:-1,
+           speed: rand(80,120), w:40, h:34, alive:true, bob:0 };
+}
+
+function resetGame(){
+  player = { worldX: PLAYER_SCREEN_X, y: GROUND_Y-56, vy:0, w:44, h:56, grounded:true, tilt:0, blink:0, inv:0 };
+  gates = []; stars = []; hazards = []; enemies = []; clouds = [];
+  cameraX = 0;
+  for(let i=0;i<5;i++) clouds.push({x:rand(0,LW), y:rand(30,180), s:rand(.6,1.2), spd:rand(6,16)});
+  score = 0; hearts = MAX_HEARTS;
+  correctCount = 0; gateCount = 0; streak = 0; multiplier = 1;
+  missed = []; wantJump = false; toastTimer = 0; pendingEnd = 0;
+  keys.right = keys.left = false;
+  buildLevel();
+  updateHUD();
+}
+
+// 10問ぶんのゲートと、その間の敵・岩・コインをまとめて配置
+function buildLevel(){
+  const quiz = shuffle(WORDS).slice(0, TOTAL_Q);   // ランダム10問
+  let x = PLAYER_SCREEN_X + 520;
+  for(let i=0;i<TOTAL_Q;i++){
+    gates.push(makeGate(x, quiz[i]));
+    if(i < TOTAL_Q-1){
+      const mid = x + GATE_GAP*0.5;
+      const r = Math.random();
+      if(r < 0.42)      hazards.push({ worldX: mid, w:48, h:44, hit:false });   // 岩
+      else if(r < 0.9)  enemies.push(makeEnemy(mid));                            // 動く敵
+      // コイン（アーチ状）
+      const cb = x + GATE_GAP*0.30;
+      const n = 2 + (Math.random()<0.5?1:0);
+      for(let k=0;k<n;k++){
+        stars.push({ worldX: cb + k*44, y: GROUND_Y - (150 + Math.sin(k*0.9)*34), got:false, spin:rand(0,6) });
+      }
+    }
+    x += GATE_GAP;
+  }
+}
+
+/* ---------- HUD ---------- */
+const el = id => document.getElementById(id);
+function updateHUD(){
+  el('hearts').textContent = '❤️'.repeat(Math.max(0,hearts)) + '🤍'.repeat(Math.max(0,MAX_HEARTS-hearts));
+  el('qnum').textContent = Math.min(gateCount+1, TOTAL_Q);
+  el('score').textContent = score;
+  const combo = el('combo');
+  if(multiplier > 1){ combo.style.display=''; el('comboX').textContent = multiplier; }
+  else combo.style.display='none';
+}
+let _promptKey = null;
+function showPrompt(gate){
+  const p = el('prompt');
+  if(gate){
+    const isRev = gate.mode === 'e2j';
+    const word  = isRev ? gate.target.en : gate.target.ja;
+    const key = gate.mode + word;
+    if(key !== _promptKey){
+      el('promptLbl').textContent = isRev ? 'この英単語の意味は？' : 'この意味の英単語は？';
+      const jp = el('promptJp');
+      jp.textContent = word;
+      jp.classList.toggle('en', isRev);
+      _promptKey = key;
+    }
+    p.classList.remove('hide');
+  } else { p.classList.add('hide'); _promptKey = null; }
+}
+function showToast(msg, kind){
+  const t = el('toast');
+  t.innerHTML = msg;
+  t.className = 'toast show ' + (kind||'');
+  toastTimer = 1.1;
+}
+
+/* ---------- 入力 ---------- */
+function doJump(){
+  if(state!=='playing') return;
+  wantJump = true;
+}
+window.addEventListener('keydown', e=>{
+  if(e.code==='ArrowRight'||e.code==='KeyD'){ keys.right = true; }
+  if(e.code==='ArrowLeft' ||e.code==='KeyA'){ keys.left  = true; }
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){ e.preventDefault(); doJump(); }
+});
+window.addEventListener('keyup', e=>{
+  if(e.code==='ArrowRight'||e.code==='KeyD'){ keys.right = false; }
+  if(e.code==='ArrowLeft' ||e.code==='KeyA'){ keys.left  = false; }
+});
+// 画面タップでもジャンプ（キャンバス）
+canvas.addEventListener('pointerdown', e=>{ e.preventDefault(); doJump(); });
+
+// 画面上の操作ボタン（タブレット用）
+function holdBtn(id, on, off){
+  const b = el(id);
+  const start = e=>{ e.preventDefault(); on(); };
+  const end   = e=>{ e.preventDefault(); off(); };
+  b.addEventListener('pointerdown', start);
+  b.addEventListener('pointerup', end);
+  b.addEventListener('pointerleave', end);
+  b.addEventListener('pointercancel', end);
+}
+holdBtn('btnRight', ()=>keys.right=true,  ()=>keys.right=false);
+holdBtn('btnLeft',  ()=>keys.left=true,   ()=>keys.left=false);
+el('btnJump').addEventListener('pointerdown', e=>{ e.preventDefault(); doJump(); });
+
+el('startBtn').addEventListener('click', ()=>{ initAudio(); startGame(); });
+el('retryBtn').addEventListener('click', ()=>{ initAudio(); startGame(); });
+el('mute').addEventListener('click', ()=>{
+  muted = !muted; el('mute').textContent = muted ? '🔇' : '🔊';
+  if(bgmGain) bgmGain.gain.value = muted ? 0 : 0.05;
+});
+
+function startGame(){
+  resetGame();
+  el('startScreen').classList.remove('on');
+  el('overScreen').classList.remove('on');
+  el('controls').classList.add('on');
+  state = 'playing';
+  lastTime = performance.now();
+  startBGM();
+}
+
+/* ---------- 更新 ---------- */
+function update(dt){
+  const prevFoot = player.y + player.h;   // 前フレームの足元（踏みつけ判定に使用）
+  // 横移動（→ / ←）
+  if(keys.right) player.worldX += MOVE_SPEED*dt;
+  if(keys.left)  player.worldX -= MOVE_SPEED*dt;
+  if(player.worldX < 0) player.worldX = 0;   // スタート地点より左には行けない
+  const moving = keys.right || keys.left;
+
+  // ジャンプ・重力
+  if(wantJump && player.grounded){
+    player.vy = -JUMP_V; player.grounded = false; sfx.jump();
+  }
+  wantJump = false;
+  player.vy += GRAVITY*dt;
+  player.y  += player.vy*dt;
+  if(player.y + player.h >= GROUND_Y){
+    player.y = GROUND_Y - player.h; player.vy = 0; player.grounded = true;
+  }
+  player.tilt = Math.max(-0.35, Math.min(0.25, player.vy/2600));
+  player.blink = (player.blink+dt)%3;
+  if(player.inv > 0) player.inv -= dt;
+
+  // カメラ（プレイヤーを画面基準位置に追従。スタート付近ではカメラ0固定）
+  cameraX = Math.max(0, player.worldX - PLAYER_SCREEN_X);
+
+  // 雲（軽く流す）
+  clouds.forEach(c=>{ c.x -= (c.spd + (moving?20:0))*dt; if(c.x < -120) { c.x = LW+80; c.y=rand(30,180); c.s=rand(.6,1.2);} });
+
+  // ゲート判定（プレイヤーのworldXが通過したら確定）
+  const pcy = player.y + player.h/2;
+  for(const g of gates){
+    if(Math.abs(g.worldX - player.worldX) <= GATE_HALF) g.minCy = Math.min(g.minCy, pcy);
+    if(!g.resolved && player.worldX > g.worldX + GATE_HALF){
+      g.resolved = true; g.activeChoice = null;
+      const chose = (g.minCy < HIGH_THRESHOLD) ? 'high' : 'low';
+      g.chose = chose;
+      const t = g.target;
+      if(chose === g.correctSide){
+        g.flash = 'good'; correctCount++; streak++;
+        multiplier = Math.min(5, 1 + Math.floor(streak/3));   // 3連続ごとに倍率アップ（最大x5）
+        const gain = 100 * multiplier;
+        score += gain; sfx.correct();
+        showToast('正解！ <span class="en">'+t.en+'</span> = '+t.ja + (multiplier>1?'　x'+multiplier:'')+'　+'+gain, 'good');
+      }else{
+        g.flash = 'bad'; hearts--; streak = 0; multiplier = 1;
+        if(!missed.some(m=>m.en===t.en)) missed.push(t);
+        sfx.wrong();
+        showToast('残念… <span class="en">'+t.en+'</span> = '+t.ja, 'bad');
+        if(hearts<=0){ endGame(false); return; }
+      }
+      gateCount++;
+      updateHUD();
+      if(gateCount >= TOTAL_Q) pendingEnd = 1.0;   // 10問終了→少し待ってクリア画面へ
+    }
+  }
+
+  // 障害物（岩）との当たり判定
+  if(player.inv <= 0){
+    for(const hz of hazards){
+      if(hz.hit) continue;
+      const dx = Math.abs(player.worldX - hz.worldX);
+      const overlapX = dx < (hz.w/2 + player.w/2 - 6);
+      const overlapY = (player.y + player.h) > (GROUND_Y - hz.h + 4);
+      if(overlapX && overlapY){
+        hz.hit = true; hearts--; streak = 0; multiplier = 1;
+        player.inv = 1.1;
+        player.vy = -420; player.grounded = false;
+        player.worldX -= 26;
+        sfx.wrong(); showToast('いたっ！ 岩にぶつかった', 'bad');
+        updateHUD();
+        if(hearts<=0){ endGame(false); return; }
+        break;
+      }
+    }
+  }
+
+  // 動く敵：左右に往復。上から踏むと倒せる／横から当たるとダメージ
+  const pFeet = player.y + player.h;
+  for(const e of enemies){
+    if(!e.alive) continue;
+    e.worldX += e.dir * e.speed * dt; e.bob += dt*8;
+    if(e.worldX > e.baseX + e.range) e.dir = -1;
+    if(e.worldX < e.baseX - e.range) e.dir = 1;
+    const dx = Math.abs(player.worldX - e.worldX);
+    if(dx < e.w/2 + player.w/2 - 4){
+      const eTop = GROUND_Y - e.h;
+      const falling = player.vy > 0;
+      const swept = prevFoot <= eTop + 8 && pFeet >= eTop - 6;          // 上面をまたいで降りてきた
+      const inZone = pFeet >= eTop - 6 && pFeet <= eTop + e.h*0.6;       // 上面付近にいる
+      if(falling && (swept || inZone)){
+        // 踏んで撃破
+        e.alive = false; score += 150;
+        player.vy = -JUMP_V*0.55; player.grounded = false;
+        sfx.coin(); showToast('てきを たおした！ +150','good'); updateHUD();
+      } else if(player.inv <= 0 && pFeet > eTop + e.h*0.5){
+        // 横から接触＝ダメージ
+        hearts--; streak = 0; multiplier = 1;
+        player.inv = 1.1; player.vy = -380; player.grounded = false;
+        player.worldX -= 24;
+        sfx.wrong(); showToast('てきに ぶつかった！', 'bad'); updateHUD();
+        if(hearts<=0){ endGame(false); return; }
+      }
+    }
+  }
+
+  // 画面外に去った要素・倒した敵は消す（ゲートは固定10個なので保持）
+  hazards = hazards.filter(hz=> hz.worldX > cameraX - 120);
+  enemies = enemies.filter(e=> e.alive && e.worldX > cameraX - 160);
+
+  // コイン取得
+  for(const s of stars){
+    s.spin += dt*6;
+    if(!s.got){
+      const dx = player.worldX - s.worldX, dy = pcy - s.y;
+      if(Math.abs(dx)<36 && Math.abs(dy)<36){ s.got=true; score+=30; sfx.coin(); }
+    }
+  }
+  stars = stars.filter(s=> !s.got);
+
+  // 現在のお題バナー＆「選択中」表示（プレイヤーの先にある未通過ゲート）
+  const upcoming = gates
+    .filter(g=> !g.resolved && g.worldX + GATE_HALF > player.worldX)
+    .sort((a,b)=> a.worldX - b.worldX)[0];
+  for(const g of gates){ if(!g.resolved) g.activeChoice = null; }
+  if(upcoming && (upcoming.worldX - player.worldX) < 300){
+    upcoming.activeChoice = (pcy < HIGH_THRESHOLD) ? 'high' : 'low';   // 今どちらを選ぼうとしているか
+  }
+  showPrompt(upcoming);
+
+  // 10問終了後のクリア演出待ち
+  if(pendingEnd > 0){ pendingEnd -= dt; if(pendingEnd <= 0){ endGame(true); return; } }
+
+  // トースト表示タイマー
+  if(toastTimer>0){ toastTimer -= dt; if(toastTimer<=0) el('toast').className='toast'; }
+}
+
+/* ---------- 描画 ---------- */
+function drawBackground(){
+  const g = ctx.createLinearGradient(0,0,0,GROUND_Y);
+  g.addColorStop(0,'#7FC8F8'); g.addColorStop(1,'#CDEBFF');
+  ctx.fillStyle = g; ctx.fillRect(0,0,LW,GROUND_Y);
+  // 太陽
+  ctx.fillStyle = 'rgba(255,239,180,.9)';
+  ctx.beginPath(); ctx.arc(LW-110,90,46,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,239,180,.35)';
+  ctx.beginPath(); ctx.arc(LW-110,90,66,0,Math.PI*2); ctx.fill();
+  // 遠くの丘（カメラに合わせてゆっくり流れる＝視差）
+  ctx.fillStyle = '#9BD98A';
+  for(let i=-1;i<4;i++){
+    const bx = ((i*360) - (cameraX*0.3)%360);
+    ctx.beginPath(); ctx.ellipse(bx+180, GROUND_Y+30, 260, 130, 0, Math.PI, 0); ctx.fill();
+  }
+  // 雲
+  clouds.forEach(c=>{
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    const s=c.s;
+    ctx.beginPath();
+    ctx.arc(c.x,c.y,22*s,0,7); ctx.arc(c.x+26*s,c.y+6*s,18*s,0,7);
+    ctx.arc(c.x-24*s,c.y+8*s,16*s,0,7); ctx.arc(c.x+4*s,c.y+14*s,20*s,0,7);
+    ctx.fill();
+  });
+}
+function drawGround(){
+  ctx.fillStyle = '#57B24A'; ctx.fillRect(0,GROUND_Y,LW,10);
+  ctx.fillStyle = '#7C5A3A';
+  ctx.fillRect(0,GROUND_Y+10,LW,LH-GROUND_Y-10);
+  // 芝目（カメラと一緒にスクロール）
+  ctx.fillStyle = '#63C255';
+  const off = ((cameraX%28)+28)%28;
+  for(let x=-off;x<LW;x+=28){ ctx.fillRect(x,GROUND_Y+3,14,4); }
+  // 土のドット
+  ctx.fillStyle='rgba(255,255,255,.06)';
+  const off2 = ((cameraX%56)+56)%56;
+  for(let x=-off2;x<LW;x+=56){ ctx.beginPath();ctx.arc(x,GROUND_Y+60,5,0,7);ctx.fill(); }
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function drawGateDoor(x, cy, word, flash){
+  const w = 132, h = 92, y = cy - h/2;
+  // 判定に応じた色
+  let frame = '#B7854F', panel = 'rgba(255,255,255,.9)', tx = '#3C4B5E';
+  if(flash==='good'){ frame='#2FA45B'; panel='rgba(210,255,224,.95)'; }
+  if(flash==='bad'){  frame='#E24B4B'; panel='rgba(255,220,220,.95)'; }
+  // 柱＋アーチ
+  ctx.fillStyle = frame;
+  roundRect(x-w/2, y, w, h, 14); ctx.fill();
+  ctx.fillStyle = panel;
+  roundRect(x-w/2+10, y+10, w-20, h-20, 9); ctx.fill();
+  // 単語（日本語なら丸ゴシック、英語ならFredoka）
+  const isJP = /[぀-ヿ一-鿿]/.test(word);
+  const fam = isJP ? '"M PLUS Rounded 1c",sans-serif' : 'Fredoka,sans-serif';
+  ctx.fillStyle = tx; ctx.textAlign='center'; ctx.textBaseline='middle';
+  let fs = isJP ? 22 : 24;
+  ctx.font = '700 '+fs+'px '+fam;
+  while(ctx.measureText(word).width > w-26 && fs>12){ fs--; ctx.font='700 '+fs+'px '+fam; }
+  ctx.fillText(word, x, cy+1);
+}
+function drawGate(g){
+  const sx = g.worldX - cameraX;    // 画面上のX
+  const highCy = 235;               // 上ゲート中心Y（ジャンプで届く高さ）
+  const lowCy  = GROUND_Y - 46;     // 下ゲート中心Y（地上）
+  const label = w => (g.mode === 'e2j') ? w.ja : w.en;   // 逆問題なら意味を表示
+  // つなぎの柱
+  ctx.strokeStyle='rgba(183,133,79,.5)'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(sx, highCy+46); ctx.lineTo(sx, lowCy-46); ctx.stroke();
+
+  // 「選択中」表示：今どちらを選ぼうとしているかを光らせる
+  if(!g.resolved && g.activeChoice){
+    const cy = g.activeChoice==='high' ? highCy : lowCy;
+    const pulse = 0.5 + 0.5*Math.sin(performance.now()/140);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,190,60,'+(0.55+0.45*pulse)+')';
+    ctx.lineWidth = 5 + 3*pulse;
+    roundRect(sx-72, cy-50, 144, 100, 18); ctx.stroke();
+    ctx.fillStyle = '#F59E0B';
+    ctx.font='800 15px "M PLUS Rounded 1c",sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('えらび中', sx, cy - 62);
+    // もう片方の扉を薄く
+    ctx.restore();
+  }
+
+  const highFlash = (g.resolved && g.chose==='high') ? g.flash : null;
+  const lowFlash  = (g.resolved && g.chose==='low')  ? g.flash : null;
+  drawGateDoor(sx, highCy, label(g.high), highFlash);
+  drawGateDoor(sx, lowCy,  label(g.low),  lowFlash);
+
+  // 通過後：選んだ扉に〇✕バッジ、まちがえたら正解の扉に〇を出す
+  if(g.resolved){
+    const choseCy = g.chose==='high' ? highCy : lowCy;
+    drawBadge(sx+58, choseCy-34, g.flash==='good');
+    if(g.flash==='bad'){
+      const cCy = g.correctSide==='high' ? highCy : lowCy;
+      ctx.strokeStyle='#2FA45B'; ctx.lineWidth=4;
+      roundRect(sx-70, cCy-48, 140, 96, 16); ctx.stroke();
+      drawBadge(sx+58, cCy-34, true);
+    }
+  }
+}
+function drawBadge(x, y, ok){
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, 16, 0, 7);
+  ctx.fillStyle = ok ? '#2FA45B' : '#E24B4B'; ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.stroke();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=3.5; ctx.lineCap='round';
+  if(ok){ ctx.beginPath(); ctx.moveTo(x-7,y+1); ctx.lineTo(x-2,y+6); ctx.lineTo(x+8,y-6); ctx.stroke(); }
+  else  { ctx.beginPath(); ctx.moveTo(x-6,y-6); ctx.lineTo(x+6,y+6); ctx.moveTo(x+6,y-6); ctx.lineTo(x-6,y+6); ctx.stroke(); }
+  ctx.restore();
+}
+function drawEnemy(e){
+  const x = e.worldX - cameraX;
+  const bob = Math.sin(e.bob)*2;
+  const w = e.w, h = e.h, top = GROUND_Y - h + bob;
+  // 影
+  ctx.fillStyle='rgba(0,0,0,.16)';
+  ctx.beginPath(); ctx.ellipse(x, GROUND_Y+3, w*0.5, 5, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(x, top + h/2);
+  // 足
+  ctx.fillStyle='#6A3FB0';
+  const fx = Math.sin(e.bob)*4;
+  ctx.beginPath(); ctx.ellipse(-8+fx, h/2-2, 6, 4, 0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(8-fx,  h/2-2, 6, 4, 0,0,7); ctx.fill();
+  // からだ（むらさきのモンスター）
+  ctx.fillStyle='#8455D6';
+  roundRect(-w/2, -h/2, w, h, 12); ctx.fill();
+  ctx.fillStyle='#9D74E6';
+  roundRect(-w/2+5, -h/2+4, w-10, h/2, 9); ctx.fill();
+  // 進行方向を向く目
+  const look = e.dir>0 ? 3 : -3;
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.ellipse(-7,-3,5,6,0,0,7); ctx.ellipse(7,-3,5,6,0,0,7); ctx.fill();
+  ctx.fillStyle='#241033';
+  ctx.beginPath(); ctx.arc(-7+look,-2,2.6,0,7); ctx.arc(7+look,-2,2.6,0,7); ctx.fill();
+  // おこった眉
+  ctx.strokeStyle='#241033'; ctx.lineWidth=2; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-12,-9); ctx.lineTo(-3,-6); ctx.moveTo(12,-9); ctx.lineTo(3,-6); ctx.stroke();
+  // 口
+  ctx.beginPath(); ctx.moveTo(-4,7); ctx.lineTo(4,7); ctx.stroke();
+  ctx.restore();
+}
+function drawHazard(hz){
+  const x = hz.worldX - cameraX, w = hz.w, h = hz.h;
+  // 影
+  ctx.fillStyle='rgba(0,0,0,.16)';
+  ctx.beginPath(); ctx.ellipse(x, GROUND_Y+3, w*0.6, 6, 0, 0, 7); ctx.fill();
+  // 岩本体（濃いグレーで背景から目立たせる）
+  ctx.save(); ctx.translate(x, GROUND_Y);
+  ctx.beginPath();
+  ctx.moveTo(-w/2, 0);
+  ctx.quadraticCurveTo(-w/2-3, -h*0.55, -w*0.22, -h*0.98);
+  ctx.quadraticCurveTo(0, -h*1.14, w*0.26, -h*0.96);
+  ctx.quadraticCurveTo(w/2+3, -h*0.5, w/2, 0);
+  ctx.closePath();
+  ctx.fillStyle='#7C8494'; ctx.fill();
+  ctx.lineWidth=3.5; ctx.strokeStyle='#4C5361'; ctx.stroke();
+  // 上面のハイライト
+  ctx.fillStyle='rgba(255,255,255,.30)';
+  ctx.beginPath(); ctx.ellipse(-w*0.14,-h*0.62, w*0.18, h*0.16, -0.5,0,7); ctx.fill();
+  // ひび割れ
+  ctx.strokeStyle='#4C5361'; ctx.lineWidth=1.6;
+  ctx.beginPath(); ctx.moveTo(3,-h*0.72); ctx.lineTo(8,-h*0.42); ctx.lineTo(1,-h*0.16); ctx.stroke();
+  ctx.restore();
+}
+function drawStar(s){
+  const sx = s.worldX - cameraX;
+  const flip = 0.35 + 0.65*Math.abs(Math.cos(s.spin));  // 回転で厚みが変わる演出
+  ctx.save(); ctx.translate(sx, s.y); ctx.scale(flip, 1);
+  // コイン本体
+  ctx.fillStyle='#FFC94D'; ctx.strokeStyle='#E0A526'; ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.arc(0,0,15,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#FFE08A'; ctx.beginPath(); ctx.arc(0,0,10,0,7); ctx.fill();
+  // 中央の星
+  ctx.fillStyle='#E0A526';
+  ctx.beginPath();
+  for(let i=0;i<5;i++){
+    const a=-Math.PI/2 + i*2*Math.PI/5, a2=a+Math.PI/5;
+    ctx.lineTo(Math.cos(a)*7, Math.sin(a)*7);
+    ctx.lineTo(Math.cos(a2)*3, Math.sin(a2)*3);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawPlayer(){
+  const {y,w,h,tilt} = player;
+  const px = player.worldX - cameraX;   // 画面上のX
+  // 無敵中は点滅
+  if(player.inv > 0 && Math.floor(player.inv*12)%2===0){ /* 描画スキップで点滅 */ 
+    // 影だけは残す
+    ctx.fillStyle='rgba(0,0,0,.08)';
+    ctx.beginPath(); ctx.ellipse(px, GROUND_Y+2, 24, 7, 0, 0, 7); ctx.fill();
+    return;
+  }
+  // 影
+  ctx.fillStyle='rgba(0,0,0,.12)';
+  ctx.beginPath(); ctx.ellipse(px, GROUND_Y+2, 24, 7, 0, 0, 7); ctx.fill();
+
+  ctx.save();
+  ctx.translate(px, y+h/2); ctx.rotate(tilt);
+
+  const ORANGE='#FF9A4D', ORANGE_D='#F07E2E', CREAM='#FFE4C4', PINK='#FF9DB0';
+
+  // しっぽ（体の後ろ側でカールさせる）
+  ctx.strokeStyle=ORANGE; ctx.lineWidth=9; ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(-w/2+4, h/2-8);
+  ctx.quadraticCurveTo(-w/2-22, h/2-2, -w/2-16, -8);
+  ctx.stroke();
+
+  // からだ
+  ctx.fillStyle=ORANGE;
+  roundRect(-w/2, -h/2, w, h, 18); ctx.fill();
+  // おなか（クリーム）
+  ctx.fillStyle=CREAM;
+  roundRect(-w/2+8, -2, w-16, h/2-2, 12); ctx.fill();
+  // タビー模様（背中の縞）
+  ctx.fillStyle=ORANGE_D;
+  roundRect(-w/2+9, -h/2+8, 5, 12, 3); ctx.fill();
+  roundRect(w/2-14, -h/2+8, 5, 12, 3); ctx.fill();
+  roundRect(-3, -h/2+4, 6, 10, 3); ctx.fill();
+
+  // 耳（三角＋内側ピンク）
+  ctx.fillStyle=ORANGE;
+  ctx.beginPath(); ctx.moveTo(-w/2+3,-h/2+6); ctx.lineTo(-w/2-4,-h/2-18); ctx.lineTo(-w/2+22,-h/2+2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w/2-3,-h/2+6);  ctx.lineTo(w/2+4,-h/2-18);  ctx.lineTo(w/2-22,-h/2+2);  ctx.closePath(); ctx.fill();
+  ctx.fillStyle=PINK;
+  ctx.beginPath(); ctx.moveTo(-w/2+6,-h/2-2); ctx.lineTo(-w/2+1,-h/2-13); ctx.lineTo(-w/2+15,-h/2+1); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w/2-6,-h/2-2);  ctx.lineTo(w/2-1,-h/2-13);  ctx.lineTo(w/2-15,-h/2+1);  ctx.closePath(); ctx.fill();
+
+  // ひげ
+  ctx.strokeStyle='rgba(90,70,50,.45)'; ctx.lineWidth=1.4; ctx.lineCap='round';
+  for(const s of [-1,1]){
+    ctx.beginPath(); ctx.moveTo(s*10,-3); ctx.lineTo(s*22,-6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s*10, 0); ctx.lineTo(s*23, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s*10, 3); ctx.lineTo(s*22, 6); ctx.stroke();
+  }
+
+  // 目（ネコらしい大きな瞳／まばたき）
+  const blink = player.blink>2.85 ? 1 : 0;
+  if(blink){
+    ctx.strokeStyle='#3A2A1F'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(-12,-8); ctx.quadraticCurveTo(-8,-5,-4,-8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4,-8);  ctx.quadraticCurveTo(8,-5,12,-8);  ctx.stroke();
+  } else {
+    ctx.fillStyle='#3A2A1F';
+    ctx.beginPath(); ctx.ellipse(-8,-8,4.2,5.4,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(8,-8,4.2,5.4,0,0,7); ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(-6.5,-9.5,1.5,0,7); ctx.arc(9.5,-9.5,1.5,0,7); ctx.fill();
+  }
+  // 鼻＋口
+  ctx.fillStyle=PINK;
+  ctx.beginPath(); ctx.moveTo(-3,-1); ctx.lineTo(3,-1); ctx.lineTo(0,2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#3A2A1F'; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(0,4);
+  ctx.moveTo(0,4); ctx.quadraticCurveTo(-3,6,-5,4);
+  ctx.moveTo(0,4); ctx.quadraticCurveTo(3,6,5,4); ctx.stroke();
+  // ほっぺ
+  ctx.fillStyle='rgba(255,140,150,.45)';
+  ctx.beginPath(); ctx.arc(-15,2,3.4,0,7); ctx.arc(15,2,3.4,0,7); ctx.fill();
+
+  ctx.restore();
+}
+function render(){
+  ctx.clearRect(0,0,LW,LH);
+  drawBackground();
+  for(const g of gates){ const sx=g.worldX-cameraX; if(sx>-160 && sx<LW+160) drawGate(g); }
+  for(const s of stars){ const sx=s.worldX-cameraX; if(sx>-60 && sx<LW+60) drawStar(s); }
+  drawGround();
+  for(const hz of hazards){ const sx=hz.worldX-cameraX; if(sx>-80 && sx<LW+80) drawHazard(hz); }
+  for(const e of enemies){ const sx=e.worldX-cameraX; if(sx>-80 && sx<LW+80) drawEnemy(e); }
+  drawPlayer();
+}
+
+/* ---------- ゲームループ ---------- */
+function loop(now){
+  requestAnimationFrame(loop);
+  if(state!=='playing') return;
+  let dt = (now - lastTime)/1000; lastTime = now;
+  if(dt > 0.05) dt = 0.05;          // タブ復帰などの飛びを抑制
+  update(dt);
+  render();
+}
+requestAnimationFrame(loop);
+
+/* ---------- 終了（クリア / ゲームオーバー） ---------- */
+function endGame(win){
+  state = 'over'; stopBGM();
+  win ? sfx.clear() : sfx.over();
+  showPrompt(null);
+  el('controls').classList.remove('on');
+  const best = Math.max(score, +(localStorage.getItem('wordjump_best')||0));
+  localStorage.setItem('wordjump_best', best);
+  el('overTitle').innerHTML = win ? 'クリア<b>！</b>' : 'ゲーム<b>終了</b>';
+  el('finalScore').textContent = score;
+  el('finalWords').textContent = correctCount + '/' + TOTAL_Q;
+  el('bestScore').textContent  = best;
+  // 復習リスト
+  const box = el('reviewBox'), list = el('reviewList');
+  list.innerHTML = '';
+  if(missed.length){
+    box.style.display='block';
+    missed.slice(0,8).forEach(m=>{
+      const li=document.createElement('li');
+      li.innerHTML = '<span class="en">'+m.en+'</span><span>'+m.ja+'</span>';
+      list.appendChild(li);
+    });
+  } else box.style.display='none';
+  setTimeout(()=> el('overScreen').classList.add('on'), 350);
+}
+
+/* 初期プレビュー描画 */
+resetGame(); render();
+</script>
+</body>
+</html>
